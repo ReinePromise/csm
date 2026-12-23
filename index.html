@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>是啊，吃什么</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#faf9f4;color:#25251f;font:16px system-ui,"Microsoft YaHei",sans-serif}
+main{width:min(520px,92%);margin:clamp(20px,6vh,70px) auto}
+h1{font-size:23px;letter-spacing:1px;margin:0 0 20px}h1:before{content:"";display:inline-block;width:14px;height:14px;border:3px solid;border-radius:50%;background:#ff724b;margin-right:10px;vertical-align:-1px}
+section{text-align:center;background:#ffe287;border-radius:30px;padding:24px 8% 30px}
+svg{width:165px;display:block;margin:auto}
+h2{font-size:clamp(28px,7vw,38px);margin:10px 0 24px;overflow-wrap:anywhere}
+button,input{font:inherit;border:0;color:inherit}button{cursor:pointer;background:none;transition:transform .15s}button:active{transform:scale(.96)}button:disabled{opacity:.5;cursor:default}
+#draw{background:#25251f;color:white;width:100%;border-radius:18px;height:56px;font-size:18px;font-weight:650}
+#draw:hover{background:#414033}
+header,form,#list{display:flex;align-items:center;gap:9px}header{margin:26px 2px 14px}strong{font-size:18px}small,#status{color:#706f64;font-size:13px}#status{margin-left:auto}
+form{background:white;padding:6px;border:1px solid #deddd5;border-radius:16px}input{min-width:0;flex:1;padding:8px;background:none;outline:none}form:focus-within{border-color:#958147}form button{background:#ffe287;border-radius:11px;padding:9px 18px;font-weight:bold}
+#list{flex-wrap:wrap;margin-top:16px}#list button{display:flex;align-items:center;gap:9px;background:white;border:1px solid #deddd5;border-radius:24px;padding:9px 13px;font-size:15px;overflow-wrap:anywhere;text-align:left;max-width:100%}
+#list button:after{content:"×";color:#858379;font-size:18px}#list button:hover{border-color:#ef815d}
+#list .picked{background:#fff1c5;border-color:#e2b444}
+</style>
+<main>
+<h1>是啊，吃什么</h1>
+<section>
+<svg viewBox="0 0 180 146" aria-hidden="true">
+<ellipse cx="90" cy="134" rx="56" ry="6" fill="#ebc35e"/>
+<g stroke="#25251f" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+<path d="M99 75L145 9M109 79L165 26" stroke-width="6"/>
+<path fill="#fffdf4" d="M32 70Q28 49 46 46Q48 31 65 32Q81 12 103 28Q125 23 131 43Q149 44 149 70Z"/>
+<path d="M58 48l5 -3M78 36l4 2M105 46l4 3M87 54l-5 2" stroke="#d7c8a6"/>
+<path fill="#fffdf4" d="M67 116L64 132Q90 137 116 132L113 116Z"/>
+<path fill="#ff7852" d="M26 67H154Q148 123 90 124Q32 123 26 67Z"/>
+<path d="M69 86v5M111 86v5M83 94q7 9 14 0M13 37h14M20 30v14M157 101h12M163 95v12" fill="none"/>
+<path d="M54 96h6M120 96h6" stroke="#ffd1b4" stroke-width="6"/>
+</g></svg>
+<h2 id="result" aria-live="polite">这顿吃什么？</h2>
+<button id="draw">随机抽一个</button>
+</section>
+<header><strong>备选菜单</strong><small id="count"></small><span id="status" role="status"></span></header>
+<form><input aria-label="备选名称" placeholder="输入菜名或餐厅名" maxlength="60" required autocomplete="off"><button>添加</button></form>
+<div id="list"></div>
+</main>
+<script>
+const $=s=>document.querySelector(s), key='meal_v1', input=$('input'), draw=$('#draw'), result=$('#result')
+function cookie(){
+ return document.cookie.split('; ').find(v=>v.startsWith(key+'='))?.slice(key.length+1)
+}
+function read(){
+ for(const source of [()=>decodeURIComponent(cookie()),()=>localStorage.getItem(key)]){
+  try{
+   const a=JSON.parse(source())
+   if(Array.isArray(a)&&a.every(x=>typeof x==='string'&&x.trim()))return a
+  }catch{}
+ }
+ return ['小碗菜','烧腊','轻食','牡丹楼']
+}
+let items=read(), picked=null
+function save(){
+ const data=JSON.stringify(items), value=encodeURIComponent(data)
+ let local=false,ok=false
+ try{localStorage.setItem(key,data);local=true}catch{}
+ if(location.protocol.startsWith('http'))try{
+  if(value.length<4000){
+   document.cookie=key+'='+value+'; Max-Age=31536000; SameSite=Lax'
+   ok=cookie()===value
+  }
+  if(!ok)document.cookie=key+'=; Max-Age=0; SameSite=Lax'
+ }catch{}
+ $('#status').textContent=ok?'Cookie 已保存':local?'已保存到本机':'未能保存，仅本次有效'
+}
+function render(){
+ $('#count').textContent=items.length+' 项'
+ draw.disabled=!items.length
+ result.textContent=picked??(items.length?'这顿吃什么？':'先添加一个备选吧')
+ draw.textContent=picked?'再抽一次':'随机抽一个'
+ $('#list').replaceChildren(...items.map(name=>{
+  const b=document.createElement('button')
+  b.textContent=name
+  b.setAttribute('aria-label','删除'+name)
+  b.title='删除'+name
+  if(name===picked)b.className='picked'
+  b.onclick=()=>{
+   items=items.filter(x=>x!==name)
+   if(name===picked)picked=null
+   save();render()
+  }
+  return b
+ }))
+}
+$('form').onsubmit=e=>{
+ e.preventDefault()
+ const name=input.value.trim()
+ if(!name||items.includes(name)){
+  input.setCustomValidity(name?'已有这个备选':'请输入名称')
+  input.reportValidity();return
+ }
+ items.push(name);input.value='';save();render();input.focus()
+}
+input.oninput=()=>input.setCustomValidity('')
+draw.onclick=()=>{
+ picked=items[Math.floor(Math.random()*items.length)]
+ render()
+ if(!matchMedia('(prefers-reduced-motion: reduce)').matches)
+ result.animate([{opacity:0,transform:'translateY(8px)'},{opacity:1,transform:'none'}],220)
+}
+render()
+</script></html>
